@@ -28,6 +28,8 @@ public class Server
                     PrintWriter out = new PrintWriter(socketClient.getOutputStream(), true);
                 )
                 {
+
+                    
                     
                     String richiesta = in.readLine();
                     //System.out.println("Richiesta del Client: " + richiesta);
@@ -37,10 +39,12 @@ public class Server
                     if (richiesta.isEmpty()) 
                     {
                     // Riga vuota.
-                    } else {
+                    } 
+                    else {
                     String[] parti = richiesta.split("\\s+");
                     // Per PRELEVA e RESTITUISCI: parti[0] contiene il comando, parti[1] contiene}
-                                        
+                             
+                    out.println("risposta");
 
                 } 
                 catch (Exception e) 
