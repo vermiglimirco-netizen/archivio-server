@@ -6,6 +6,8 @@ import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 
 public class Server 
@@ -14,48 +16,23 @@ public class Server
     {
 
         final int PORTA = 3000;
+        ExecutorService pool = Executors.newFixedThreadPool(10);
 
-        try(ServerSocket server = new ServerSocket(PORTA))
+        try
+        (
+            ServerSocket server = new ServerSocket(PORTA);
+            Socket socketClient = server.accept();
+        )
         {
-            //System.out.println("Server avviato su porta : " + PORTA);
-
             while (true) 
             {
-                try 
-                (
-                    Socket socketClient = server.accept();
-                    BufferedReader in = new BufferedReader(new InputStreamReader(socketClient.getInputStream()));
-                    PrintWriter out = new PrintWriter(socketClient.getOutputStream(), true);
-                )
-                {
-
-                    
-                    
-                    String richiesta = in.readLine();
-                    //System.out.println("Richiesta del Client: " + richiesta);
-
-                    richiesta = richiesta.trim();
-
-                    if (richiesta.isEmpty()) 
-                    {
-                    // Riga vuota.
-                    } 
-                    else {
-                    String[] parti = richiesta.split("\\s+");
-                    // Per PRELEVA e RESTITUISCI: parti[0] contiene il comando, parti[1] contiene}
-                             
-                    out.println("risposta");
-
-                } 
-                catch (Exception e) 
-                {
-                    System.out.println(e.getMessage());
-                } ;
+                pool.execute(new ClientHandler(socketClient));
             }            
         } 
         catch (IOException e) 
         {
-        System.err.println(e.getMessage());
+            System.err.println(e.getMessage());            
         }
+        pool.shutdown();        
     }
 }
