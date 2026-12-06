@@ -21,17 +21,23 @@ public class Server
         try
         (
             ServerSocket server = new ServerSocket(PORTA);
-            Socket socketClient = server.accept();
         )
         {
+            System.out.println("Server in ascolto sulla porta " + PORTA);
             while (true) 
             {
-                pool.execute(new ClientHandler(socketClient));
+                try{
+                    Socket socketclient = server.accept(); 
+                    pool.execute(new ClientHandler(socketclient));
+                }catch(IOException e)
+                {
+                    System.err.println("Errore di connessione: " + e.getMessage());
+                }
             }            
         } 
         catch (IOException e) 
         {
-            System.err.println(e.getMessage());            
+            System.err.println("Impossobile avviare il server: " + e.getMessage());            
         }
         pool.shutdown();        
     }

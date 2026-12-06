@@ -1,5 +1,7 @@
+package it.server;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
@@ -21,7 +23,7 @@ public class ClientHandler implements Runnable
     }
 
     @Override
-    public void run()
+    public void run() 
     {
         try 
         (
@@ -30,40 +32,81 @@ public class ClientHandler implements Runnable
         ) 
         {
             String richiesta = in.readLine();
-            if (richiesta == null) {
-                return;
+             // 1) null va controllato PRIMA di chiamare trim()
+            if (richiesta == null)
+            {
+                return; // chiuso senza scrivere nulla
             }
+            System.out.println("Ricevuto: [" + richiesta + "]");
 
             richiesta = richiesta.trim();
-            if (richiesta.isEmpty()) 
+
+            // 2) richiesta vuota
+            if (richiesta.isEmpty())
             {
-                out.println("ERR SYNTAX");
+                System.out.println("ERR SYNTAX");
                 return;
             }
 
-                    String[] parti = richiesta.split("\\s+");
+            String[] parti = richiesta.split("\\s+");
 
-                    if(parti.length>1)
+            if(parti.length>1 && parti.length<3)
+            {
+                if(parti[0].equals("LEGGI"))
+                {
+                    String nomeFile = parti[1];
+                    if (!isNomeFileValido(nomeFile)) 
                     {
-                        if(parti[0].equals("LEGGI"))
-                        {
-                            String nomeFile = parti[1];
-                            if (!isNomeFileValido(nomeFile)) {
-                                out.println("Nome file non ammesso");
-                                return;
-                            }
-                            
-
-                        }
-                        else
-                            out.println("ERR UNKNOWNCMD");
+                        out.println("ERR SYNTAX");
+                        return;
+                    }
+                    
+                    if (!isFileEsistente(nomeFile))
+                    {
+                        out.println("ERR NOTFOUND");
+                        return;
                     }
                     else
                     {
-                        out.println("ERR SYNTAX");
+                    
+                        Path percorso = Paths.get(CARTELLA_DOCUMENTI, nomeFile); //documenti , saluto.txt   /documenti/saluto.txt
+                        boolean statoInviato = false;
+                        
+                        try (BufferedReader lettore = Files.newBufferedReader(percorso, StandardCharsets.UTF_8))
+                        {
+                            out.println("OK FILE");
+                            out.println(); // riga vuota
+                            statoInviato = true;
+
+                            String riga;
+                            while ((riga = lettore.readLine()) != null)
+                            {
+                                out.println(riga);
+                            }
+                        }
+                        catch (IOException e)
+                        {
+                            if (!statoInviato)
+                            {
+                                System.out.println("ERR READ");
+                            }
+                            else
+                            {
+                                // niente secondo stato nel contenuto: solo log sulla console
+                                System.err.println("Lettura interrotta: " + e.getMessage());
+                            }
+                        }
                     }
-          
+                }
             }
+            else
+            {
+                out.println("ERR SYNTAX");
+            }
+        }
+
+            
+        
         catch (IOException e) 
         {
             System.err.println(e.getMessage());
@@ -74,7 +117,7 @@ public class ClientHandler implements Runnable
 
     }
 
-    /*private boolean isNomeFileValido(String nome) {
+    private boolean isNomeFileValido(String nome) {
         if (!nome.endsWith(".txt") || nome.length() <= 4) {
             return false;
         }
@@ -82,7 +125,16 @@ public class ClientHandler implements Runnable
             return false;
         }
         return true;
-    }*/
+    }
+
+    private boolean isFileEsistente(String nomeFile)
+    {
+        File file = new File(CARTELLA_DOCUMENTI, nomeFile);
+        System.out.println(file.getAbsolutePath());
+        return file.isFile();
+    }
+
+
 
 }
 
