@@ -83,19 +83,26 @@ public class ClientHandler implements Runnable
                             String nomeFileCompleto = nomeFile + "." + estensioneTrovata;
                             Path percorso = Paths.get(CARTELLA_DOCUMENTI, nomeFileCompleto);
                             boolean statoInviato = false;
+                            byte[] dati = Files.readAllBytes(percorso);
+                            String contenuto = new String(dati, StandardCharsets.UTF_8);
+                            
                             
                             try (BufferedReader lettore = Files.newBufferedReader(percorso, StandardCharsets.UTF_8))
                             {
                                 out.println("OK FILE");
                                 out.println("Content-Type: " + estensioneTrovata);
+                                out.println("Content-Length: " + dati.length);
                                 out.println(); // riga vuota
                                 statoInviato = true;
 
-                                String riga;
-                                while ((riga = lettore.readLine()) != null)
-                                {
-                                    out.println(riga);
-                                }
+                                //String riga;
+                                //while ((riga = lettore.readLine()) != null)
+                                //{
+                                //    out.println(riga);
+                                //}
+
+                                out.println(contenuto);
+                                out.flush();
                             }
                             catch (IOException e)
                             {
