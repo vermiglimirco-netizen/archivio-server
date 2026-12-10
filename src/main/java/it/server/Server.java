@@ -26,10 +26,12 @@ public class Server
             System.out.println("Server in ascolto sulla porta " + PORTA);
             while (true) 
             {
-                try{
+                try
+                {
                     Socket socketclient = server.accept(); 
                     pool.execute(new ClientHandler(socketclient));
-                }catch(IOException e)
+                }
+                catch(IOException e)
                 {
                     System.err.println("Errore di connessione: " + e.getMessage());
                 }

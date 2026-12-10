@@ -16,7 +16,7 @@ import java.util.List;
 public class ClientHandler implements Runnable
 {
     private final Socket socket;
-    private static final String CARTELLA_DOCUMENTI = "documenti";
+    private static final String CARTELLA_DOCUMENTI = "src/main/resources/documenti";
 
     public ClientHandler(Socket socket) {
         this.socket = socket;
@@ -31,86 +31,90 @@ public class ClientHandler implements Runnable
             PrintWriter out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true);
         ) 
         {
-            String richiesta = in.readLine();
-             // 1) null va controllato PRIMA di chiamare trim()
-            if (richiesta == null)
+            String richiesta ;
+
+            while ((richiesta = in.readLine()) != null) 
             {
-                return; // chiuso senza scrivere nulla
-            }
-            System.out.println("Ricevuto: [" + richiesta + "]");
+                System.out.println("Ricevuto: [" + richiesta + "]");
+                richiesta = richiesta.trim();
 
-            richiesta = richiesta.trim();
-
-            // 2) richiesta vuota
-            if (richiesta.isEmpty())
-            {
-                System.out.println("ERR SYNTAX");
-                return;
-            }
-
-            String[] parti = richiesta.split("\\s+");
-
-            if(parti.length>1 && parti.length<3)
-            {
-                if(parti[0].equals("LEGGI"))
+                // 1) Richiesta vuota: invia errore al client e passa al prossimo comando
+                if (richiesta.isEmpty())
                 {
-                    String nomeFile = parti[1];
-                    if (!isNomeFileValido(nomeFile)) 
+                    out.println("ERR SYNTAX");
+                    continue;
+                }
+
+                // 2) Comando opzionale per permettere al client di disconnettersi volontariamente
+                if (richiesta.equalsIgnoreCase("QUIT") || richiesta.equalsIgnoreCase("ESCI"))
+                {
+                    out.println("OK BYE");
+                    break;
+                }
+
+                String[] parti = richiesta.split("\\s+");
+
+                if (parti.length == 2)
+                {
+                    if (parti[0].equals("LEGGI"))
                     {
-                        out.println("ERR SYNTAX");
-                        return;
-                    }
-                    
-                    if (!isFileEsistente(nomeFile))
-                    {
-                        out.println("ERR NOTFOUND");
-                        return;
+                        String nomeFile = parti[1];
+                        if (!isNomeFileValido(nomeFile)) 
+                        {
+                            out.println("ERR SYNTAX");
+                            continue;
+                        }
+                        else if (!isFileEsistente(nomeFile))
+                        {
+                            out.println("ERR NOTFOUND");
+                            continue;
+                        }
+                        else
+                        {
+                            Path percorso = Paths.get(CARTELLA_DOCUMENTI, nomeFile);
+                            boolean statoInviato = false;
+                            
+                            try (BufferedReader lettore = Files.newBufferedReader(percorso, StandardCharsets.UTF_8))
+                            {
+                                out.println("OK FILE");
+                                out.println(); // riga vuota
+                                statoInviato = true;
+
+                                String riga;
+                                while ((riga = lettore.readLine()) != null)
+                                {
+                                    out.println(riga);
+                                }
+                            }
+                            catch (IOException e)
+                            {
+                                if (!statoInviato)
+                                {
+                                    out.println("ERR READ");
+                                }
+                                else
+                                {
+                                    System.err.println("Lettura interrotta: " + e.getMessage());
+                                }
+                            }
+                        }
                     }
                     else
                     {
-                    
-                        Path percorso = Paths.get(CARTELLA_DOCUMENTI, nomeFile); //documenti , saluto.txt   /documenti/saluto.txt
-                        boolean statoInviato = false;
-                        
-                        try (BufferedReader lettore = Files.newBufferedReader(percorso, StandardCharsets.UTF_8))
-                        {
-                            out.println("OK FILE");
-                            out.println(); // riga vuota
-                            statoInviato = true;
-
-                            String riga;
-                            while ((riga = lettore.readLine()) != null)
-                            {
-                                out.println(riga);
-                            }
-                        }
-                        catch (IOException e)
-                        {
-                            if (!statoInviato)
-                            {
-                                System.out.println("ERR READ");
-                            }
-                            else
-                            {
-                                // niente secondo stato nel contenuto: solo log sulla console
-                                System.err.println("Lettura interrotta: " + e.getMessage());
-                            }
-                        }
+                        out.println("ERR UNKNOWNCMD");
                     }
                 }
+                else
+                {
+                    out.println("ERR SYNTAX");
+                }
             }
-            else
-            {
-                out.println("ERR SYNTAX");
-            }
-        }
-
-            
-        
+        }       
         catch (IOException e) 
         {
-            System.err.println(e.getMessage());
+            System.err.println("Errore di comunicazione con il client: " + e.getMessage());
         }
+        System.out.println("Connessione con il client chiusa.");
 
         
 
