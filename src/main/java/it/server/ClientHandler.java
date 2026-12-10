@@ -13,10 +13,13 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 
+//connessione con chiusura automatica al client
+
 public class ClientHandler implements Runnable
 {
     private final Socket socket;
     private static final String CARTELLA_DOCUMENTI = "src/main/resources/documenti";
+    private static final String[] ESTENSIONI_AMMESSE = {"txt", "md", "csv"};
 
     public ClientHandler(Socket socket) {
         this.socket = socket;
@@ -38,24 +41,19 @@ public class ClientHandler implements Runnable
                 System.out.println("Ricevuto: [" + richiesta + "]");
                 richiesta = richiesta.trim();
 
-                // 1) Richiesta vuota: invia errore al client e passa al prossimo comando
+                // controlli: richiesta vuota
                 if (richiesta.isEmpty())
                 {
                     out.println("ERR SYNTAX");
                     continue;
                 }
 
-                // 2) Comando opzionale per permettere al client di disconnettersi volontariamente
-                if (richiesta.equalsIgnoreCase("QUIT") || richiesta.equalsIgnoreCase("ESCI"))
-                {
-                    out.println("OK BYE");
-                    break;
-                }
-
                 String[] parti = richiesta.split("\\s+");
 
+                // controlli: richiesta con sintassi corretta
                 if (parti.length == 2)
                 {
+                    // controlli: richiesta corretta
                     if (parti[0].equals("LEGGI"))
                     {
                         String nomeFile = parti[1];
@@ -64,19 +62,29 @@ public class ClientHandler implements Runnable
                             out.println("ERR SYNTAX");
                             continue;
                         }
-                        else if (!isFileEsistente(nomeFile))
+                        
+                        
+                        
+                        // controlli: ricerca dell'estensione secondo la priorità stabilita
+                        String estensioneTrovata = isFileEsistente(nomeFile);
+                        
+                        if (estensioneTrovata == null)
                         {
                             out.println("ERR NOTFOUND");
                             continue;
                         }
+
                         else
                         {
-                            Path percorso = Paths.get(CARTELLA_DOCUMENTI, nomeFile);
+                            //invio della risposta completa (Stato + Intestazione + Riga vuota + Contenuto)
+                            String nomeFileCompleto = nomeFile + "." + estensioneTrovata;
+                            Path percorso = Paths.get(CARTELLA_DOCUMENTI, nomeFileCompleto);
                             boolean statoInviato = false;
                             
                             try (BufferedReader lettore = Files.newBufferedReader(percorso, StandardCharsets.UTF_8))
                             {
                                 out.println("OK FILE");
+                                out.println("TYPE " + estensioneTrovata);
                                 out.println(); // riga vuota
                                 statoInviato = true;
 
@@ -121,21 +129,32 @@ public class ClientHandler implements Runnable
 
     }
 
-    private boolean isNomeFileValido(String nome) {
-        if (!nome.endsWith(".txt") || nome.length() <= 4) {
+    //funzione per capire se il nome del file è valido
+    private boolean isNomeFileValido(String nome) 
+    {
+        if (nome == null || nome.isEmpty()) {
             return false;
         }
-        if (nome.contains("/") || nome.contains("\\") || nome.contains("..")) {
+        if (nome.contains(".") || nome.contains("/") || nome.contains("\\")) {
             return false;
         }
         return true;
+        
     }
 
-    private boolean isFileEsistente(String nomeFile)
+    //funzione per capire se il file passato esiste nella cartella documenti
+    private String isFileEsistente(String nomeFile)
     {
-        File file = new File(CARTELLA_DOCUMENTI, nomeFile);
-        System.out.println(file.getAbsolutePath());
-        return file.isFile();
+        for (String ext : ESTENSIONI_AMMESSE) 
+        {
+            File file = new File(CARTELLA_DOCUMENTI, nomeFile + "." + ext);
+            if (file.isFile()) 
+            {
+                System.out.println("Trovato: " + file.getAbsolutePath());
+                return ext;
+            }
+        }
+        return null; 
     }
 
 
