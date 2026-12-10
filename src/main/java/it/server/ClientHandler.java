@@ -19,7 +19,12 @@ public class ClientHandler implements Runnable
 {
     private final Socket socket;
     private static final String CARTELLA_DOCUMENTI = "src/main/resources/documenti";
-    private static final String[] ESTENSIONI_AMMESSE = {"txt", "md", "csv"};
+    private static final String[][] ESTENSIONI_AMMESSE = 
+    {
+        {"txt", "text/plain; charset=utf-8"},
+        {"md",  "text/markdown; charset=utf-8"},
+        {"csv", "text/csv; charset=utf-8"},
+    };
 
     public ClientHandler(Socket socket) {
         this.socket = socket;
@@ -36,12 +41,12 @@ public class ClientHandler implements Runnable
         {
             String richiesta ;
 
+            // controlli: richiesta vuota
             while ((richiesta = in.readLine()) != null) 
             {
                 System.out.println("Ricevuto: [" + richiesta + "]");
                 richiesta = richiesta.trim();
 
-                // controlli: richiesta vuota
                 if (richiesta.isEmpty())
                 {
                     out.println("ERR SYNTAX");
@@ -61,9 +66,7 @@ public class ClientHandler implements Runnable
                         {
                             out.println("ERR SYNTAX");
                             continue;
-                        }
-                        
-                        
+                        }                     
                         
                         // controlli: ricerca dell'estensione secondo la priorità stabilita
                         String estensioneTrovata = isFileEsistente(nomeFile);
@@ -84,7 +87,7 @@ public class ClientHandler implements Runnable
                             try (BufferedReader lettore = Files.newBufferedReader(percorso, StandardCharsets.UTF_8))
                             {
                                 out.println("OK FILE");
-                                out.println("TYPE " + estensioneTrovata);
+                                out.println("Content-Type: " + estensioneTrovata);
                                 out.println(); // riga vuota
                                 statoInviato = true;
 
@@ -145,13 +148,13 @@ public class ClientHandler implements Runnable
     //funzione per capire se il file passato esiste nella cartella documenti
     private String isFileEsistente(String nomeFile)
     {
-        for (String ext : ESTENSIONI_AMMESSE) 
+        for (String[] ext : ESTENSIONI_AMMESSE) 
         {
-            File file = new File(CARTELLA_DOCUMENTI, nomeFile + "." + ext);
+            File file = new File(CARTELLA_DOCUMENTI, nomeFile + "." + ext[0]);
             if (file.isFile()) 
             {
                 System.out.println("Trovato: " + file.getAbsolutePath());
-                return ext;
+                return ext[1];
             }
         }
         return null; 
