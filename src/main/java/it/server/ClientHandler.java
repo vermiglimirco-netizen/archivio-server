@@ -19,6 +19,7 @@ public class ClientHandler implements Runnable
 {
     private final Socket socket;
     private static final String CARTELLA_DOCUMENTI = "src/main/resources/documenti";
+    private static final String VERSIONE_PROTOCOLLO = "ARCH/1.0";
     private static final String[][] ESTENSIONI_AMMESSE =
     {
         {"txt", "text/plain; charset=utf-8"},
@@ -55,22 +56,14 @@ public class ClientHandler implements Runnable
 
                 String[] parti = richiesta.split("\\s+");
 
-                // controlli: richiesta con sintassi corretta
-                if (parti.length == 2)
+                EsitoValidazione esito = isNomeFileValido(parti);
+                if (esito.nomeFile == null)
                 {
-                    // controlli: richiesta corretta
-                    if (parti[0].equals("LEGGI"))
-                    {
-                        String nomeFile = parti[1];
-                        if (!isNomeFileValido(nomeFile)) 
-                        {
-                            inviaRisposta(out, 400, "Bad Request", "text/plain; charset=utf-8", "Nome file non valido.\n");
-                            continue;
-                        }                     
-                        
-                        // controlli: ricerca dell'estensione secondo la priorità stabilita
+                    inviaRisposta(out, esito.codiceErrore, esito.fraseErrore, "text/plain; charset=utf-8", esito.messaggioErrore);
+                    continue;
+                }
+                        String nomeFile = esito.nomeFile;
                         String[] tipoTrovato = isFileEsistente(nomeFile);
-
                         if (tipoTrovato == null)
                         {
                             inviaRisposta(out, 404, "Not Found", "text/plain; charset=utf-8", "Il file \"" + nomeFile + "\" non esiste.\n");
@@ -94,21 +87,12 @@ public class ClientHandler implements Runnable
                             }
                             catch (IOException e)
                             {
-                                out.println("ERR READ");
+                                inviaRisposta(out, 500, "Internal Server Error", "text/plain; charset=utf-8", "Errore durante la lettura del file.\n");
                                 System.err.println("Errore di lettura file: " + e.getMessage());
+                    
                             }
                         }
                     }
-                    else
-                    {
-                        inviaRisposta(out, 501, "Not Implemented", "text/plain; charset=utf-8", "Comando \"" + parti[0] + "\" non supportato.\n");
-                    }
-                }
-                else
-                {
-                    inviaRisposta(out, 400, "Bad Request", "text/plain; charset=utf-8", "Sintassi non valida. Usa: LEGGI nome\n");
-                }
-            }
         }       
         catch (IOException e) 
         {
@@ -121,18 +105,52 @@ public class ClientHandler implements Runnable
 
     }
 
-    //funzione per capire se il nome del file è valido
-    private boolean isNomeFileValido(String nome) 
+     private EsitoValidazione isNomeFileValido(String[] parti) 
     {
-        if (nome == null || nome.isEmpty()) {
-            return false;
+        // 1. Parti diverse da tre -> 400 Bad Request
+        if (parti == null || parti.length != 3) 
+        {
+            return new EsitoValidazione(400, "Bad Request", "Sintassi non valida. Usa: LEGGI /nome ARCH/1.0\n");
         }
-        if (nome.contains(".") || nome.contains("/") || nome.contains("\\")) {
-            return false;
+
+        String comando = parti[0];
+        String risorsa = parti[1];
+        String versione = parti[2];
+
+        //Risorsa che non inizia con / -> 400 Bad Request
+        if (!risorsa.startsWith("/")) 
+        {
+            return new EsitoValidazione(400, "Bad Request", "La risorsa deve iniziare con /.\n");
         }
-        return true;
-        
+
+        //Versione che non inizia con ARCH/ -> 400 Bad Request
+        if (!versione.startsWith("ARCH/")) 
+        {
+            return new EsitoValidazione(400, "Bad Request", "Versione del protocollo non valida.\n");
+        }
+
+        //Versione ARCH/ diversa da ARCH/1.0 -> 505 Version Not Supported
+        if (!versione.equals(VERSIONE_PROTOCOLLO)) 
+        {
+            return new EsitoValidazione(505, "Version Not Supported", "Versione " + versione + " non supportata.\n");
+        }
+
+        //Comando diverso da LEGGI -> 501 Not Implemented
+        if (!comando.equals("LEGGI")) 
+        {
+            return new EsitoValidazione(501, "Not Implemented", "Comando \"" + comando + "\" non supportato.\n");
+        }
+
+        //Controllo del nome della tappa 2 sulla risorsa senza la / iniziale -> 400 Bad Request
+        String nome = risorsa.substring(1);
+        if (nome.isEmpty() || nome.contains(".") || nome.contains("/") || nome.contains("\\")) 
+        {
+            return new EsitoValidazione(400, "Bad Request", "Nome file non valido.\n");
+        }
+        return new EsitoValidazione(nome);
     }
+
+
 
     //funzione per capire se il file passato esiste nella cartella documenti
     private String[] isFileEsistente(String nomeFile)
@@ -148,6 +166,7 @@ public class ClientHandler implements Runnable
         }
         return null; 
     }
+
 
 
     private void inviaRisposta(PrintWriter out, int codice, String frase, String contentType, String contenuto)
