@@ -49,7 +49,7 @@ public class ClientHandler implements Runnable
 
                 if (richiesta.isEmpty())
                 {
-                    out.println("ERR SYNTAX");
+                    inviaRisposta(out, 400, "Bad Request", "text/plain; charset=utf-8", "Richiesta vuota.\n");
                     continue;
                 }
 
@@ -64,7 +64,7 @@ public class ClientHandler implements Runnable
                         String nomeFile = parti[1];
                         if (!isNomeFileValido(nomeFile)) 
                         {
-                            out.println("ERR SYNTAX");
+                            inviaRisposta(out, 400, "Bad Request", "text/plain; charset=utf-8", "Nome file non valido.\n");
                             continue;
                         }                     
                         
@@ -73,7 +73,7 @@ public class ClientHandler implements Runnable
 
                         if (tipoTrovato == null)
                         {
-                            out.println("ERR NOTFOUND");
+                            inviaRisposta(out, 404, "Not Found", "text/plain; charset=utf-8", "Il file \"" + nomeFile + "\" non esiste.\n");
                             continue;
                         }
 
@@ -90,12 +90,7 @@ public class ClientHandler implements Runnable
                             {
                                 byte[] dati = Files.readAllBytes(percorso);
                                 String contenuto = new String(dati, StandardCharsets.UTF_8);
-                                out.println("OK FILE");
-                                out.println("Content-Type: " + contentType);
-                                out.println("Content-Length: " + dati.length);
-                                out.println(); // riga vuota
-                                out.print(contenuto);
-                                out.flush();
+                                inviaRisposta(out, 200, "OK", contentType, contenuto);
                             }
                             catch (IOException e)
                             {
@@ -106,12 +101,12 @@ public class ClientHandler implements Runnable
                     }
                     else
                     {
-                        out.println("ERR UNKNOWNCMD");
+                        inviaRisposta(out, 501, "Not Implemented", "text/plain; charset=utf-8", "Comando \"" + parti[0] + "\" non supportato.\n");
                     }
                 }
                 else
                 {
-                    out.println("ERR SYNTAX");
+                    inviaRisposta(out, 400, "Bad Request", "text/plain; charset=utf-8", "Sintassi non valida. Usa: LEGGI nome\n");
                 }
             }
         }       
@@ -152,6 +147,19 @@ public class ClientHandler implements Runnable
             }
         }
         return null; 
+    }
+
+
+    private void inviaRisposta(PrintWriter out, int codice, String frase, String contentType, String contenuto)
+    {
+        byte[] dati = contenuto.getBytes(StandardCharsets.UTF_8);
+
+        out.println(codice + " " + frase);
+        out.println("Content-Type: " + contentType);
+        out.println("Content-Length: " + dati.length);
+        out.println(); // riga vuota
+        out.print(contenuto);
+        out.flush();
     }
 
 
